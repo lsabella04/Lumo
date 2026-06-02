@@ -35,7 +35,7 @@ fun MainNavigation() {
           LoginScreen(
             viewModel = vm,
             onNavigateToRegister = { backStack.add(Register) },
-            onLoginSuccess = { backStack.add(Home) }
+            onLoginSuccess = { backStack.add(Booking) }
           )
         }
         entry<Register> {
@@ -43,13 +43,19 @@ fun MainNavigation() {
           RegisterScreen(
             viewModel = vm,
             onNavigateToLogin = { backStack.removeLastOrNull() },
-            onRegistrationSuccess = { backStack.add(Home) }
+            onRegistrationSuccess = { backStack.add(Booking) }
           )
         }
         entry<Home> {
           MainScreen(onItemClick = { navKey -> backStack.add(navKey) }, modifier = Modifier.safeDrawingPadding().padding(16.dp))
         }
+        entry<Booking> {
+          com.example.lumo.ui.booking.BookingScreen(
+            onNavigateBack = { backStack.removeLastOrNull() }
+          )
+        }
       },
   )
 }
+
 
