@@ -10,6 +10,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -185,11 +187,17 @@ fun RegisterScreen(
                 RegisterStep.FaceValid -> {
                     LaunchedEffect(Unit) {
                         delay(2000)
-                        viewModel.proceedToSummary()
+                        viewModel.proceedToPaymentCapture()
                     }
                     ValidationSuccessStep(
                         stepTitle = "Validación de rostro",
                         message = "Rostro validado\nContinuando al siguiente paso...",
+                        onCancel = viewModel::cancelRegistration
+                    )
+                }
+                RegisterStep.PaymentCapture -> {
+                    RegisterPaymentCaptureStep(
+                        onAddCard = { viewModel.proceedToSummaryFromPayment() },
                         onCancel = viewModel::cancelRegistration
                     )
                 }
@@ -941,6 +949,7 @@ fun SummaryStep(
             ) {
                 ChecklistItem(text = "Licencia de conducir validada")
                 ChecklistItem(text = "Rostro validado")
+                ChecklistItem(text = "Método de pago validado")
             }
         }
 
@@ -1016,6 +1025,358 @@ fun ChecklistItem(text: String) {
             color = LumoWhite.copy(alpha = 0.9f),
             fontSize = 15.sp,
             fontWeight = FontWeight.Medium
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RegisterPaymentCaptureStep(
+    onAddCard: () -> Unit,
+    onCancel: () -> Unit
+) {
+    var selectedCardType by remember { mutableStateOf("VISA") }
+    var holderName by remember { mutableStateOf("") }
+    var cardNumber by remember { mutableStateOf("") }
+    var expiryDate by remember { mutableStateOf("") }
+    var cvvCode by remember { mutableStateOf("") }
+
+    var cardNumberError by remember { mutableStateOf(false) }
+    var expiryDateError by remember { mutableStateOf(false) }
+    var cvvCodeError by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(24.dp)
+            .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // LUMO Header
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+            horizontalArrangement = Arrangement.Start
+        ) {
+            Text(
+                text = "LUMO",
+                color = LumoGreenStart,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.5.sp
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Title
+        Text(
+            text = "Agregar Tarjeta",
+            color = LumoWhite,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Start
+        )
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        // Card Brand selector
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // VISA card
+            Box(
+                modifier = Modifier
+                    .width(70.dp)
+                    .height(40.dp)
+                    .background(
+                        if (selectedCardType == "VISA") Color.White else Color(0xFF1F2937),
+                        RoundedCornerShape(8.dp)
+                    )
+                    .border(
+                        width = if (selectedCardType == "VISA") 2.dp else 1.dp,
+                        color = if (selectedCardType == "VISA") LumoGreenStart else Color.White.copy(alpha = 0.2f),
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    .clickable { selectedCardType = "VISA" }
+                    .padding(8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "VISA",
+                    color = if (selectedCardType == "VISA") Color(0xFF1A1F71) else LumoWhite,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp
+                )
+            }
+
+            // Mastercard card
+            Box(
+                modifier = Modifier
+                    .width(70.dp)
+                    .height(40.dp)
+                    .background(
+                        if (selectedCardType == "MASTERCARD") Color.White else Color(0xFF1F2937),
+                        RoundedCornerShape(8.dp)
+                    )
+                    .border(
+                        width = if (selectedCardType == "MASTERCARD") 2.dp else 1.dp,
+                        color = if (selectedCardType == "MASTERCARD") LumoGreenStart else Color.White.copy(alpha = 0.2f),
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    .clickable { selectedCardType = "MASTERCARD" }
+                    .padding(8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Mastercard",
+                    color = if (selectedCardType == "MASTERCARD") LumoWhite else LumoWhite,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // Escanear Tarjeta Row (Simulado)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    holderName = "María Fernanda Ruiz"
+                    cardNumber = "4556 2300 8912 6744"
+                    expiryDate = "09/30"
+                    cvvCode = "998"
+                    cardNumberError = false
+                    expiryDateError = false
+                    cvvCodeError = false
+                }
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = LumoIcons.Camera,
+                contentDescription = null,
+                tint = LumoTealAccent,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Escanear Tarjeta (Simulado)",
+                color = LumoTealAccent,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        // TextFields
+        OutlinedTextField(
+            value = holderName,
+            onValueChange = { input ->
+                if (input.all { it.isLetter() || it == ' ' || "áéíóúÁÉÍÓÚñÑüÜ".contains(it) }) {
+                    holderName = input
+                }
+            },
+            label = { Text("Nombre Del Titular", color = LumoWhite.copy(alpha = 0.6f)) },
+            singleLine = true,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = LumoGreenStart,
+                unfocusedBorderColor = LumoWhite.copy(alpha = 0.4f),
+                focusedContainerColor = Color(0x1A000000),
+                unfocusedContainerColor = Color(0x0D000000),
+                focusedLabelColor = LumoGreenStart,
+                unfocusedLabelColor = LumoWhite.copy(alpha = 0.6f),
+                focusedTextColor = LumoWhite,
+                unfocusedTextColor = LumoWhite
+            ),
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp)
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        OutlinedTextField(
+            value = cardNumber,
+            onValueChange = { input ->
+                val clean = input.filter { it.isDigit() }
+                if (clean.length <= 16) {
+                    cardNumber = clean.chunked(4).joinToString(" ")
+                    cardNumberError = clean.length < 16
+                }
+            },
+            label = { Text("Número De La Tarjeta", color = LumoWhite.copy(alpha = 0.6f)) },
+            singleLine = true,
+            isError = cardNumberError,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = LumoGreenStart,
+                unfocusedBorderColor = LumoWhite.copy(alpha = 0.4f),
+                focusedContainerColor = Color(0x1A000000),
+                unfocusedContainerColor = Color(0x0D000000),
+                focusedLabelColor = LumoGreenStart,
+                unfocusedLabelColor = LumoWhite.copy(alpha = 0.6f),
+                focusedTextColor = LumoWhite,
+                unfocusedTextColor = LumoWhite,
+                errorBorderColor = LumoError
+            ),
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp)
+        )
+        if (cardNumberError) {
+            Text("Ingresa los 16 dígitos de la tarjeta.", color = LumoError, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                OutlinedTextField(
+                    value = expiryDate,
+                    onValueChange = { input ->
+                        val digits = input.filter { it.isDigit() }
+                        if (digits.length <= 4) {
+                            if (digits.length >= 3) {
+                                val month = digits.substring(0, 2).toIntOrNull() ?: 1
+                                val validMonth = month in 1..12
+                                expiryDate = "${digits.substring(0, 2)}/${digits.substring(2)}"
+                                expiryDateError = !validMonth || digits.length < 4
+                            } else {
+                                expiryDate = digits
+                                expiryDateError = false
+                            }
+                        }
+                    },
+                    label = { Text("Fecha De Expiración", color = LumoWhite.copy(alpha = 0.6f)) },
+                    placeholder = { Text("MM/YY", color = LumoWhite.copy(alpha = 0.3f)) },
+                    singleLine = true,
+                    isError = expiryDateError,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = LumoGreenStart,
+                        unfocusedBorderColor = LumoWhite.copy(alpha = 0.4f),
+                        focusedContainerColor = Color(0x1A000000),
+                        unfocusedContainerColor = Color(0x0D000000),
+                        focusedLabelColor = LumoGreenStart,
+                        unfocusedLabelColor = LumoWhite.copy(alpha = 0.6f),
+                        focusedTextColor = LumoWhite,
+                        unfocusedTextColor = LumoWhite,
+                        errorBorderColor = LumoError
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+                if (expiryDateError) {
+                    Text("Mes inválido (01-12).", color = LumoError, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                OutlinedTextField(
+                    value = cvvCode,
+                    onValueChange = { input ->
+                        val digits = input.filter { it.isDigit() }
+                        if (digits.length <= 3) {
+                            cvvCode = digits
+                            cvvCodeError = digits.length < 3
+                        }
+                    },
+                    label = { Text("Código De Seguridad", color = LumoWhite.copy(alpha = 0.6f)) },
+                    placeholder = { Text("CVV", color = LumoWhite.copy(alpha = 0.3f)) },
+                    singleLine = true,
+                    isError = cvvCodeError,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = LumoGreenStart,
+                        unfocusedBorderColor = LumoWhite.copy(alpha = 0.4f),
+                        focusedContainerColor = Color(0x1A000000),
+                        unfocusedContainerColor = Color(0x0D000000),
+                        focusedLabelColor = LumoGreenStart,
+                        unfocusedLabelColor = LumoWhite.copy(alpha = 0.6f),
+                        focusedTextColor = LumoWhite,
+                        unfocusedTextColor = LumoWhite,
+                        errorBorderColor = LumoError
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+                if (cvvCodeError) {
+                    Text("Ingresa los 3 dígitos del CVV.", color = LumoError, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        // Agregar Button
+        val isValid = holderName.isNotBlank() && 
+                      cardNumber.replace(" ", "").length == 16 && 
+                      expiryDate.replace("/", "").length == 4 && 
+                      !expiryDateError &&
+                      cvvCode.length == 3
+                      
+        Button(
+            onClick = {
+                if (isValid) {
+                    onAddCard()
+                }
+            },
+            enabled = isValid,
+            contentPadding = PaddingValues(0.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color.Transparent,
+                disabledContainerColor = Color.Transparent
+            ),
+            modifier = Modifier
+                .fillMaxWidth(0.9f)
+                .height(54.dp),
+            shape = RoundedCornerShape(24.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        brush = Brush.horizontalGradient(
+                            colors = if (isValid) {
+                                listOf(LumoGreenStart, LumoTealEnd)
+                            } else {
+                                listOf(Color(0xFF374151), Color(0xFF1F2937))
+                            }
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Agregar",
+                    color = if (isValid) LumoWhite else LumoGray,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Cancelar Button
+        Text(
+            text = "Cancelar",
+            color = LumoWhite.copy(alpha = 0.8f),
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .clickable { onCancel() }
+                .padding(8.dp)
         )
     }
 }

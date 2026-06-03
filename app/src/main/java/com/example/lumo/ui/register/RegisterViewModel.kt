@@ -17,6 +17,7 @@ sealed interface RegisterStep {
     object FaceCapture : RegisterStep
     object FaceLoading : RegisterStep
     object FaceValid : RegisterStep
+    object PaymentCapture : RegisterStep
     object Summary : RegisterStep
     object Success : RegisterStep
 }
@@ -126,7 +127,11 @@ class RegisterViewModel(private val registerUseCase: RegisterUseCase) : ViewMode
         }
     }
 
-    fun proceedToSummary() {
+    fun proceedToPaymentCapture() {
+        _currentStep.value = RegisterStep.PaymentCapture
+    }
+
+    fun proceedToSummaryFromPayment() {
         _currentStep.value = RegisterStep.Summary
     }
 

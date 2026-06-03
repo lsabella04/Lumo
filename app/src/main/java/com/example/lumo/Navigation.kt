@@ -51,7 +51,11 @@ fun MainNavigation() {
         }
         entry<Booking> {
           com.example.lumo.ui.booking.BookingScreen(
-            onNavigateBack = { backStack.removeLastOrNull() }
+            onNavigateBack = {
+              while (backStack.size > 1) {
+                backStack.removeLastOrNull()
+              }
+            }
           )
         }
       },

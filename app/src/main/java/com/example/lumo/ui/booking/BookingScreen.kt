@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -69,6 +70,13 @@ data class CardInfo(
     val gradient: List<Color>
 )
 
+enum class LumoTab {
+    Inicio,
+    Viajes,
+    Notificaciones,
+    Perfil
+}
+
 enum class BookingStep {
     MapSelection,
     Payment,
@@ -77,11 +85,61 @@ enum class BookingStep {
     RideActive
 }
 
+data class PastTrip(
+    val id: Int,
+    val carModel: String,
+    val totalAmount: Double,
+    val imageResId: Int
+)
+
+data class LumoNotification(
+    val id: Int,
+    val title: String,
+    val description: String,
+    val isPaymentSuccess: Boolean
+)
+
 @Composable
 fun BookingScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Tab navigation state
+    var currentTab by remember { mutableStateOf(LumoTab.Inicio) }
+    var showPaymentSuccessPopup by remember { mutableStateOf(false) }
+
+    val pastTrips = remember {
+        mutableStateListOf(
+            PastTrip(1, "Nissan ARIYA", 420.0, com.example.lumo.R.drawable.nissan_ariya),
+            PastTrip(2, "Nissan ARIYA", 420.0, com.example.lumo.R.drawable.nissan_ariya),
+            PastTrip(3, "Nissan ARIYA", 420.0, com.example.lumo.R.drawable.nissan_ariya),
+            PastTrip(4, "Nissan ARIYA", 420.0, com.example.lumo.R.drawable.nissan_ariya),
+            PastTrip(5, "Nissan ARIYA", 420.0, com.example.lumo.R.drawable.nissan_ariya),
+            PastTrip(6, "Nissan ARIYA", 420.0, com.example.lumo.R.drawable.nissan_ariya),
+            PastTrip(7, "Nissan ARIYA", 420.0, com.example.lumo.R.drawable.nissan_ariya)
+        )
+    }
+
+    val notifications = remember {
+        mutableStateListOf(
+            LumoNotification(1, "Pago Exitoso", "Total: $420", true),
+            LumoNotification(2, "Reserva creada con exito", "Tu reserva del Nissan ya está creada", false),
+            LumoNotification(3, "Pago Exitoso", "Total: $420", true),
+            LumoNotification(4, "Reserva creada con exito", "Tu reserva del Nissan ya está creada", false),
+            LumoNotification(5, "Reserva creada con exito", "Tu reserva del Nissan ya está creada", false),
+            LumoNotification(6, "Pago Exitoso", "Total: $420", true),
+            LumoNotification(7, "Reserva creada con exito", "Tu reserva del Nissan ya está creada", false)
+        )
+    }
+
+    // Dismiss popup after delay
+    LaunchedEffect(showPaymentSuccessPopup) {
+        if (showPaymentSuccessPopup) {
+            delay(3500)
+            showPaymentSuccessPopup = false
+        }
+    }
+
     // Current Active Step
     var currentStep by remember { mutableStateOf(BookingStep.MapSelection) }
 
@@ -163,117 +221,177 @@ fun BookingScreen(
                     .weight(1f)
                     .fillMaxWidth()
             ) {
-                AnimatedContent(
-                    targetState = currentStep,
-                    transitionSpec = {
-                        fadeIn() togetherWith fadeOut()
-                    },
-                    label = "BookingStepTransition"
-                ) { step ->
-                    when (step) {
-                        BookingStep.MapSelection -> {
-                            MapSelectionScreen(
-                                cars = cars,
-                                selectedCar = selectedCar,
-                                isCarInfoVisible = isCarInfoVisible,
-                                onPinClick = { car ->
-                                    selectedCar = car
-                                    isCarInfoVisible = true
-                                },
-                                onDismissCarInfo = {
-                                    isCarInfoVisible = false
-                                },
-                                onReserveClick = {
-                                    // Reserve goes directly to contactless unlocked key screen!
-                                    currentStep = BookingStep.Contactless
-                                }
-                            )
-                        }
-                        BookingStep.Payment -> {
-                            PaymentScreen(
-                                car = selectedCar ?: cars[0],
-                                cards = cards,
-                                selectedCardIndex = selectedCardIndex,
-                                calculatedCost = calculatedCost,
-                                onCardSelect = { selectedCardIndex = it },
-                                onAddCardClick = {
-                                    currentStep = BookingStep.AddCard
-                                },
-                                onPayClick = {
-                                    // Complete checkout, reset states, and go back to map selection
-                                    selectedCar = null
-                                    isCarInfoVisible = false
-                                    secondsElapsed = 0
-                                    distanceTraveledKm = 0.0
-                                    calculatedCost = 0.0
-                                    currentStep = BookingStep.MapSelection
-                                },
-                                onBackClick = {
-                                    currentStep = BookingStep.MapSelection
-                                }
-                            )
-                        }
-                        BookingStep.AddCard -> {
-                            AddCardScreen(
-                                onAddCard = { number, name, expiry, type ->
-                                    val grad = if (type == "VISA") {
-                                        listOf(Color(0xFFEC4899), Color(0xFFF43F5E))
-                                    } else {
-                                        listOf(Color(0xFF10B981), Color(0xFF059669))
-                                    }
-                                    cards.add(
-                                        CardInfo(
-                                            cards.size + 1,
-                                            number,
-                                            name,
-                                            expiry,
-                                            type,
-                                            grad
-                                        )
+                when (currentTab) {
+                    LumoTab.Inicio -> {
+                        AnimatedContent(
+                            targetState = currentStep,
+                            transitionSpec = {
+                                fadeIn() togetherWith fadeOut()
+                            },
+                            label = "BookingStepTransition"
+                        ) { step ->
+                            when (step) {
+                                BookingStep.MapSelection -> {
+                                    MapSelectionScreen(
+                                        cars = cars,
+                                        selectedCar = selectedCar,
+                                        isCarInfoVisible = isCarInfoVisible,
+                                        onPinClick = { car ->
+                                            selectedCar = car
+                                            isCarInfoVisible = true
+                                        },
+                                        onDismissCarInfo = {
+                                            isCarInfoVisible = false
+                                        },
+                                        onReserveClick = {
+                                            val carModelName = selectedCar?.model ?: "Nissan ARIYA"
+                                            notifications.add(
+                                                LumoNotification(
+                                                    id = notifications.size + 1,
+                                                    title = "Reserva creada con exito",
+                                                    description = "Tu reserva del $carModelName ya está creada",
+                                                    isPaymentSuccess = false
+                                                )
+                                            )
+                                            currentStep = BookingStep.Contactless
+                                        }
                                     )
-                                    selectedCardIndex = cards.size - 1
-                                    currentStep = BookingStep.Payment
-                                },
-                                onBackClick = {
-                                    currentStep = BookingStep.Payment
                                 }
-                            )
-                        }
-                        BookingStep.Contactless -> {
-                            ContactlessScreen(
-                                car = selectedCar ?: cars[0],
-                                onBackClick = {
-                                    // If user cancels, return back to selection map
-                                    currentStep = BookingStep.MapSelection
-                                },
-                                onEnterCarClick = {
-                                    // Shift to Active Ride Interface starting counting
-                                    currentStep = BookingStep.RideActive
-                                },
-                                showHelpOverlay = showHelpOverlay,
-                                onHelpToggle = { showHelpOverlay = it }
-                            )
-                        }
-                        BookingStep.RideActive -> {
-                            RideActiveScreen(
-                                car = selectedCar ?: cars[0],
-                                secondsElapsed = secondsElapsed,
-                                distanceKm = distanceTraveledKm,
-                                costMxn = calculatedCost,
-                                onTerminateRide = {
-                                    // Go to checkout payment view
-                                    currentStep = BookingStep.Payment
+                                BookingStep.Payment -> {
+                                    PaymentScreen(
+                                        car = selectedCar ?: cars[0],
+                                        cards = cards,
+                                        selectedCardIndex = selectedCardIndex,
+                                        calculatedCost = calculatedCost,
+                                        onCardSelect = { selectedCardIndex = it },
+                                        onAddCardClick = {
+                                            currentStep = BookingStep.AddCard
+                                        },
+                                        onPayClick = {
+                                            val carModelName = selectedCar?.model ?: "Nissan ARIYA"
+                                            val finalCost = if (calculatedCost > 0.0) calculatedCost else 420.0
+                                            notifications.add(
+                                                LumoNotification(
+                                                    id = notifications.size + 1,
+                                                    title = "Pago Exitoso",
+                                                    description = "Total: $${finalCost.toInt()}",
+                                                    isPaymentSuccess = true
+                                                )
+                                            )
+                                            pastTrips.add(
+                                                PastTrip(
+                                                    id = pastTrips.size + 1,
+                                                    carModel = carModelName,
+                                                    totalAmount = finalCost,
+                                                    imageResId = com.example.lumo.R.drawable.nissan_ariya
+                                                )
+                                            )
+                                            showPaymentSuccessPopup = true
+                                            currentTab = LumoTab.Inicio
+
+                                            selectedCar = null
+                                            isCarInfoVisible = false
+                                            secondsElapsed = 0
+                                            distanceTraveledKm = 0.0
+                                            calculatedCost = 0.0
+                                            currentStep = BookingStep.MapSelection
+                                        },
+                                        onBackClick = {
+                                            currentStep = BookingStep.MapSelection
+                                        }
+                                    )
                                 }
-                            )
+                                BookingStep.AddCard -> {
+                                    AddCardScreen(
+                                        onAddCard = { number, name, expiry, type ->
+                                            val grad = if (type == "VISA") {
+                                                listOf(Color(0xFFEC4899), Color(0xFFF43F5E))
+                                            } else {
+                                                listOf(Color(0xFF10B981), Color(0xFF059669))
+                                            }
+                                            cards.add(
+                                                CardInfo(
+                                                    cards.size + 1,
+                                                    number,
+                                                    name,
+                                                    expiry,
+                                                    type,
+                                                    grad
+                                                )
+                                            )
+                                            selectedCardIndex = cards.size - 1
+                                            currentStep = BookingStep.Payment
+                                        },
+                                        onBackClick = {
+                                            currentStep = BookingStep.Payment
+                                        }
+                                    )
+                                }
+                                BookingStep.Contactless -> {
+                                    ContactlessScreen(
+                                        car = selectedCar ?: cars[0],
+                                        onBackClick = {
+                                            currentStep = BookingStep.MapSelection
+                                        },
+                                        onEnterCarClick = {
+                                            currentStep = BookingStep.RideActive
+                                        },
+                                        showHelpOverlay = showHelpOverlay,
+                                        onHelpToggle = { showHelpOverlay = it }
+                                    )
+                                }
+                                BookingStep.RideActive -> {
+                                    RideActiveScreen(
+                                        car = selectedCar ?: cars[0],
+                                        secondsElapsed = secondsElapsed,
+                                        distanceKm = distanceTraveledKm,
+                                        costMxn = calculatedCost,
+                                        onTerminateRide = {
+                                            val carModelName = selectedCar?.model ?: "Nissan ARIYA"
+                                            notifications.add(
+                                                LumoNotification(
+                                                    id = notifications.size + 1,
+                                                    title = "Reserva concluida con éxito",
+                                                    description = "Tu reserva del $carModelName ha concluido",
+                                                    isPaymentSuccess = false
+                                                )
+                                            )
+                                            currentStep = BookingStep.Payment
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
+                    LumoTab.Viajes -> {
+                        PastTripsScreen(pastTrips = pastTrips)
+                    }
+                    LumoTab.Notificaciones -> {
+                        NotificationsScreen(notifications = notifications)
+                    }
+                    LumoTab.Perfil -> {
+                        ProfileScreen(
+                            onLogout = onNavigateBack,
+                            cards = cards
+                        )
+                    }
+                }
+
+                // Floating payment success popup
+                if (showPaymentSuccessPopup && currentTab == LumoTab.Inicio && currentStep == BookingStep.MapSelection) {
+                    PaymentSuccessPopup(onDismiss = { showPaymentSuccessPopup = false })
                 }
             }
 
             // Bottom Navigation Bar
-            // Always display bottom nav bar on MapSelection and RideActive screens to match requirements
-            if (currentStep == BookingStep.MapSelection || currentStep == BookingStep.RideActive) {
-                LumoBottomBar()
+            val isBottomBarVisible = (currentTab != LumoTab.Inicio) || (currentStep == BookingStep.MapSelection || currentStep == BookingStep.RideActive)
+            if (isBottomBarVisible) {
+                LumoBottomBar(
+                    currentTab = currentTab,
+                    onTabSelected = { tab ->
+                        currentTab = tab
+                    }
+                )
             }
         }
     }
@@ -1812,7 +1930,10 @@ fun HelpOptionItem(text: String, onClick: () -> Unit) {
 
 // 6. COMPONENT: BOTTOM BAR GRAPHIC
 @Composable
-fun LumoBottomBar() {
+fun LumoBottomBar(
+    currentTab: LumoTab,
+    onTabSelected: (LumoTab) -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1824,22 +1945,26 @@ fun LumoBottomBar() {
         BottomNavigationItem(
             label = "Inicio",
             icon = Icons.Default.Home,
-            isSelected = true
+            isSelected = currentTab == LumoTab.Inicio,
+            onClick = { onTabSelected(LumoTab.Inicio) }
         )
         BottomNavigationItem(
             label = "Viajes",
             icon = Icons.Default.DirectionsCar,
-            isSelected = false
+            isSelected = currentTab == LumoTab.Viajes,
+            onClick = { onTabSelected(LumoTab.Viajes) }
         )
         BottomNavigationItem(
             label = "Notificaciones",
             icon = Icons.Default.Notifications,
-            isSelected = false
+            isSelected = currentTab == LumoTab.Notificaciones,
+            onClick = { onTabSelected(LumoTab.Notificaciones) }
         )
         BottomNavigationItem(
             label = "Perfil",
             icon = Icons.Default.Person,
-            isSelected = false
+            isSelected = currentTab == LumoTab.Perfil,
+            onClick = { onTabSelected(LumoTab.Perfil) }
         )
     }
 }
@@ -1848,12 +1973,13 @@ fun LumoBottomBar() {
 fun BottomNavigationItem(
     label: String,
     icon: ImageVector,
-    isSelected: Boolean
+    isSelected: Boolean,
+    onClick: () -> Unit
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .clickable { }
+            .clickable { onClick() }
             .padding(4.dp)
     ) {
         Icon(
@@ -1869,6 +1995,775 @@ fun BottomNavigationItem(
             fontSize = 11.sp,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
         )
+    }
+}
+
+@Composable
+fun PastTripsScreen(pastTrips: List<PastTrip>) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp)
+    ) {
+        // LUMO Header
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "LUMO",
+                color = LumoGreenStart,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.5.sp
+            )
+        }
+
+        // Title
+        Text(
+            text = "Viajes pasados",
+            color = LumoWhite,
+            fontSize = 28.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // Scrollable list of past trips
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            pastTrips.reversed().forEach { trip ->
+                PastTripItem(trip = trip)
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+fun PastTripItem(trip: PastTrip) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                color = Color(0xFF111613),
+                shape = RoundedCornerShape(16.dp)
+            )
+            .border(
+                width = 1.5.dp,
+                brush = Brush.horizontalGradient(
+                    colors = listOf(LumoGreenStart, LumoTealEnd)
+                ),
+                shape = RoundedCornerShape(16.dp)
+            )
+            .padding(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                painter = painterResource(id = trip.imageResId),
+                contentDescription = trip.carModel,
+                modifier = Modifier
+                    .size(90.dp)
+                    .clip(RoundedCornerShape(8.dp)),
+                contentScale = ContentScale.Fit
+            )
+            Spacer(modifier = Modifier.width(16.dp))
+            Column {
+                Text(
+                    text = trip.carModel,
+                    color = LumoWhite,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Total: $${trip.totalAmount.toInt()}",
+                    color = LumoWhite.copy(alpha = 0.9f),
+                    fontSize = 14.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun NotificationsScreen(notifications: List<LumoNotification>) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp)
+    ) {
+        // LUMO Header
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "LUMO",
+                color = LumoGreenStart,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.5.sp
+            )
+        }
+
+        // Title
+        Text(
+            text = "Notificaciones",
+            color = LumoWhite,
+            fontSize = 28.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // Scrollable list of notifications
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            notifications.reversed().forEach { notification ->
+                NotificationItem(notification = notification)
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+fun NotificationItem(notification: LumoNotification) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                color = Color(0xFF111613),
+                shape = RoundedCornerShape(16.dp)
+            )
+            .border(
+                width = 1.5.dp,
+                brush = Brush.horizontalGradient(
+                    colors = listOf(LumoGreenStart, LumoTealEnd)
+                ),
+                shape = RoundedCornerShape(16.dp)
+            )
+            .padding(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(Color.Transparent, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Notifications,
+                    contentDescription = null,
+                    tint = LumoGreenStart,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(16.dp))
+            Column {
+                Text(
+                    text = notification.title,
+                    color = LumoWhite,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = notification.description,
+                    color = LumoWhite.copy(alpha = 0.7f),
+                    fontSize = 13.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ProfileScreen(
+    onLogout: () -> Unit,
+    cards: androidx.compose.runtime.snapshots.SnapshotStateList<CardInfo>
+) {
+    var isAddingCard by remember { mutableStateOf(false) }
+
+    var cardHolder by remember { mutableStateOf("") }
+    var cardNumber by remember { mutableStateOf("") }
+    var cardExpiry by remember { mutableStateOf("") }
+    var cardCvv by remember { mutableStateOf("") }
+    var cardType by remember { mutableStateOf("VISA") }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp)
+            .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // LUMO Header
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "LUMO",
+                color = LumoGreenStart,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.5.sp
+            )
+        }
+
+        if (isAddingCard) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = "Agregar Tarjeta",
+                color = LumoWhite,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Start
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Card Brand selector
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(70.dp)
+                        .height(40.dp)
+                        .background(
+                            if (cardType == "VISA") Color.White else Color(0xFF1F2937),
+                            RoundedCornerShape(8.dp)
+                        )
+                        .border(
+                            width = if (cardType == "VISA") 2.dp else 1.dp,
+                            color = if (cardType == "VISA") LumoGreenStart else Color.White.copy(alpha = 0.2f),
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                        .clickable { cardType = "VISA" }
+                        .padding(8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "VISA",
+                        color = if (cardType == "VISA") Color(0xFF1A1F71) else LumoWhite,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .width(70.dp)
+                        .height(40.dp)
+                        .background(
+                            if (cardType == "MASTERCARD") Color.White else Color(0xFF1F2937),
+                            RoundedCornerShape(8.dp)
+                        )
+                        .border(
+                            width = if (cardType == "MASTERCARD") 2.dp else 1.dp,
+                            color = if (cardType == "MASTERCARD") LumoGreenStart else Color.White.copy(alpha = 0.2f),
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                        .clickable { cardType = "MASTERCARD" }
+                        .padding(8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "MC",
+                        color = if (cardType == "MASTERCARD") Color(0xFFEB001B) else LumoWhite,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Simula Escanear Tarjeta
+            var cardNumberError by remember { mutableStateOf(false) }
+            var cardExpiryError by remember { mutableStateOf(false) }
+            var cardCvvError by remember { mutableStateOf(false) }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        cardHolder = "María Fernanda Ruiz"
+                        cardNumber = "4556 2300 8912 6744"
+                        cardExpiry = "09/30"
+                        cardCvv = "998"
+                        cardNumberError = false
+                        cardExpiryError = false
+                        cardCvvError = false
+                    }
+                    .padding(vertical = 8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Info,
+                    contentDescription = null,
+                    tint = LumoTealAccent,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Escanear Tarjeta (Simulado)",
+                    color = LumoTealAccent,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            OutlinedTextField(
+                value = cardHolder,
+                onValueChange = { input ->
+                    if (input.all { it.isLetter() || it == ' ' || "áéíóúÁÉÍÓÚñÑüÜ".contains(it) }) {
+                        cardHolder = input
+                    }
+                },
+                label = { Text("Nombre Del Titular", color = LumoWhite.copy(alpha = 0.6f)) },
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = LumoGreenStart,
+                    unfocusedBorderColor = LumoWhite.copy(alpha = 0.4f),
+                    focusedContainerColor = Color(0x1A000000),
+                    unfocusedContainerColor = Color(0x0D000000),
+                    focusedLabelColor = LumoGreenStart,
+                    unfocusedLabelColor = LumoWhite.copy(alpha = 0.6f),
+                    focusedTextColor = LumoWhite,
+                    unfocusedTextColor = LumoWhite
+                ),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedTextField(
+                value = cardNumber,
+                onValueChange = { input ->
+                    val clean = input.filter { it.isDigit() }
+                    if (clean.length <= 16) {
+                        cardNumber = clean.chunked(4).joinToString(" ")
+                        cardNumberError = clean.length < 16
+                    }
+                },
+                label = { Text("Número De La Tarjeta", color = LumoWhite.copy(alpha = 0.6f)) },
+                singleLine = true,
+                isError = cardNumberError,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = LumoGreenStart,
+                    unfocusedBorderColor = LumoWhite.copy(alpha = 0.4f),
+                    focusedContainerColor = Color(0x1A000000),
+                    unfocusedContainerColor = Color(0x0D000000),
+                    focusedLabelColor = LumoGreenStart,
+                    unfocusedLabelColor = LumoWhite.copy(alpha = 0.6f),
+                    focusedTextColor = LumoWhite,
+                    unfocusedTextColor = LumoWhite,
+                    errorBorderColor = LumoError
+                ),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            )
+            if (cardNumberError) {
+                Text("Ingresa los 16 dígitos de la tarjeta.", color = LumoError, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    OutlinedTextField(
+                        value = cardExpiry,
+                        onValueChange = { input ->
+                            val digits = input.filter { it.isDigit() }
+                            if (digits.length <= 4) {
+                                if (digits.length >= 3) {
+                                    val month = digits.substring(0, 2).toIntOrNull() ?: 1
+                                    val validMonth = month in 1..12
+                                    cardExpiry = "${digits.substring(0, 2)}/${digits.substring(2)}"
+                                    cardExpiryError = !validMonth || digits.length < 4
+                                } else {
+                                    cardExpiry = digits
+                                    cardExpiryError = false
+                                }
+                            }
+                        },
+                        label = { Text("Fecha De Expiración", color = LumoWhite.copy(alpha = 0.6f)) },
+                        placeholder = { Text("MM/YY", color = LumoWhite.copy(alpha = 0.3f)) },
+                        singleLine = true,
+                        isError = cardExpiryError,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = LumoGreenStart,
+                            unfocusedBorderColor = LumoWhite.copy(alpha = 0.4f),
+                            focusedContainerColor = Color(0x1A000000),
+                            unfocusedContainerColor = Color(0x0D000000),
+                            focusedLabelColor = LumoGreenStart,
+                            unfocusedLabelColor = LumoWhite.copy(alpha = 0.6f),
+                            focusedTextColor = LumoWhite,
+                            unfocusedTextColor = LumoWhite,
+                            errorBorderColor = LumoError
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    if (cardExpiryError) {
+                        Text("Mes inválido (01-12).", color = LumoError, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    OutlinedTextField(
+                        value = cardCvv,
+                        onValueChange = { input ->
+                            val digits = input.filter { it.isDigit() }
+                            if (digits.length <= 3) {
+                                cardCvv = digits
+                                cardCvvError = digits.length < 3
+                            }
+                        },
+                        label = { Text("Código De Seguridad", color = LumoWhite.copy(alpha = 0.6f)) },
+                        placeholder = { Text("CVV", color = LumoWhite.copy(alpha = 0.3f)) },
+                        singleLine = true,
+                        isError = cardCvvError,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = LumoGreenStart,
+                            unfocusedBorderColor = LumoWhite.copy(alpha = 0.4f),
+                            focusedContainerColor = Color(0x1A000000),
+                            unfocusedContainerColor = Color(0x0D000000),
+                            focusedLabelColor = LumoGreenStart,
+                            unfocusedLabelColor = LumoWhite.copy(alpha = 0.6f),
+                            focusedTextColor = LumoWhite,
+                            unfocusedTextColor = LumoWhite,
+                            errorBorderColor = LumoError
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    if (cardCvvError) {
+                        Text("Ingresa los 3 dígitos del CVV.", color = LumoError, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            val isValid = cardHolder.isNotBlank() &&
+                          cardNumber.replace(" ", "").length == 16 &&
+                          cardExpiry.replace("/", "").length == 4 &&
+                          !cardExpiryError &&
+                          cardCvv.length == 3
+
+            Button(
+                onClick = {
+                    if (isValid) {
+                        val grad = if (cardType == "VISA") {
+                            listOf(Color(0xFF8B5CF6), Color(0xFF3B82F6))
+                        } else {
+                            listOf(Color(0xFF10B981), Color(0xFF059669))
+                        }
+                        cards.add(
+                            CardInfo(
+                                id = cards.size + 1,
+                                number = cardNumber,
+                                name = cardHolder,
+                                expiry = cardExpiry,
+                                type = cardType,
+                                gradient = grad
+                            )
+                        )
+                        cardHolder = ""
+                        cardNumber = ""
+                        cardExpiry = ""
+                        cardCvv = ""
+                        isAddingCard = false
+                    }
+                },
+                enabled = isValid,
+                contentPadding = PaddingValues(0.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.Transparent,
+                    disabledContainerColor = Color.Transparent
+                ),
+                modifier = Modifier
+                    .fillMaxWidth(0.9f)
+                    .height(50.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            brush = Brush.horizontalGradient(
+                                colors = if (isValid) {
+                                    listOf(LumoGreenStart, LumoTealEnd)
+                                } else {
+                                    listOf(Color(0xFF374151), Color(0xFF1F2937))
+                                }
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Guardar Tarjeta",
+                        color = LumoWhite,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Button(
+                onClick = { isAddingCard = false },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF374151)),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth(0.9f)
+                    .height(50.dp)
+            ) {
+                Text("Cancelar", color = LumoWhite)
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+        } else {
+            Spacer(modifier = Modifier.height(30.dp))
+
+            // Profile Pic Placeholder
+            Box(
+                modifier = Modifier
+                    .size(100.dp)
+                    .background(Color(0xFF1F2937), CircleShape)
+                    .border(2.dp, LumoGreenStart, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Person,
+                    contentDescription = null,
+                    tint = LumoWhite,
+                    modifier = Modifier.size(50.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = "María",
+                color = LumoWhite,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            Text(
+                text = "maria@example.com",
+                color = LumoGray,
+                fontSize = 14.sp
+            )
+
+            Spacer(modifier = Modifier.height(30.dp))
+
+            // Wallet Title
+            Text(
+                text = "Mi cartera",
+                color = LumoWhite,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+                textAlign = TextAlign.Start
+            )
+
+            // Wallet list
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                cards.forEach { card ->
+                    val last4 = card.number.replace(" ", "").takeLast(4)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFF131915), RoundedCornerShape(12.dp))
+                            .border(1.dp, LumoWhite.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(50.dp, 30.dp)
+                                    .background(
+                                        brush = Brush.horizontalGradient(colors = card.gradient),
+                                        shape = RoundedCornerShape(4.dp)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = card.type,
+                                    color = LumoWhite,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = "•••• $last4",
+                                color = LumoWhite,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        // Remove button
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Remove card",
+                            tint = LumoError,
+                            modifier = Modifier
+                                .size(20.dp)
+                                .clickable { cards.remove(card) }
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Add payment method row button
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { isAddingCard = true }
+                    .padding(vertical = 8.dp)
+            ) {
+                Text(
+                    text = "Agregar método de pago ",
+                    color = LumoWhite,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .background(LumoGreenStart, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        tint = LumoWhite,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(30.dp))
+
+            // Styled logout button
+            Button(
+                onClick = onLogout,
+                colors = ButtonDefaults.buttonColors(containerColor = LumoDarkGray),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth(0.8f)
+                    .height(50.dp)
+            ) {
+                Text("Cerrar Sesión", color = LumoError, fontWeight = FontWeight.Bold)
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+fun PaymentSuccessPopup(onDismiss: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = 16.dp, end = 16.dp),
+        contentAlignment = Alignment.TopEnd
+    ) {
+        Row(
+            modifier = Modifier
+                .background(
+                    color = Color(0xF2090D0A),
+                    shape = RoundedCornerShape(24.dp)
+                )
+                .border(
+                    width = 1.dp,
+                    color = Color.White.copy(alpha = 0.2f),
+                    shape = RoundedCornerShape(24.dp)
+                )
+                .clickable { onDismiss() }
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .background(LumoGreenStart, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "✓",
+                    color = LumoWhite,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "¡Pago Exitoso!",
+                color = LumoWhite,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
 
